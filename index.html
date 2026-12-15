@@ -78,6 +78,41 @@ async function doClaim(){const r=document.getElementById('cw').value;let o;
 
 async function logout(){await call({action:'logout'});signedOut();msg('வெளியேறினீர்கள்')}
 async function refresh(){const j=await call({action:'state'});if(j.ok){S=j.state;render();msg('புதுப்பிக்கப்பட்டது ✔','okm')}else apply(j)}
+
+/* 18:00 reminder: when the IST clock passes 18:00 the screen re-checks by itself. */
+let dueTimer=null,dueDay=null,dueBusy=false;
+function istNow(){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});return p}
+function dueRender(){const keep={};document.querySelectorAll('#dash input,#dash select,#act input,#act select').forEach(function(x){if(x.id)keep[x.id]=x.value});render();Object.keys(keep).forEach(function(k){const el=document.getElementById(k);if(el&&el.value!==keep[k])el.value=keep[k]})}
+function dueSync(){
+  if(dueBusy||!token||!S)return;
+  dueBusy=true;
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'state',token:token})})
+   .then(function(r){return r.json()})
+   .then(function(j){
+     dueBusy=false;
+     if(j&&j.ok){
+       if(!j.state.dueShow){dueDay=null;return}
+       const a=JSON.stringify((S&&S.due)||[]),b=JSON.stringify(j.state.due||[]);
+       S=j.state;
+       if(a!==b)dueRender();
+     } else if(j&&j.error=='auth'){signedOut()}
+   })
+   .catch(function(){dueBusy=false;dueDay=null});
+}
+function dueTick(){
+  if(!token||!S)return;
+  const p=istNow(),key=p.year+p.month+p.day;
+  if((+p.hour)*60+(+p.minute)>=1080&&dueDay!==key){dueDay=key;dueSync()}
+}
+function duePlan(){
+  if(dueTimer)clearTimeout(dueTimer);
+  const p=istNow();
+  let s=18*3600-((+p.hour)*3600+(+p.minute)*60+(+p.second));
+  if(s<=0)s+=86400;
+  dueTimer=setTimeout(function(){dueTick();duePlan()},Math.min(s*1000+1500,1800000));
+}
+setInterval(dueTick,60000);
+duePlan();
 async function invite(m){const j=await call({action:'invite',member:m});if(j.ok){S=j.state;newCode={m:m,c:j.code};render();fx(true);msg('குறியீடு உருவாக்கப்பட்டது ✔','okm')}else apply(j)}
 function D(s){return new Date(s+'T00:00:00Z')}
 function addD(s,n){const t=D(s);t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
@@ -165,6 +200,7 @@ async function addB(){const j=await call({action:'addBorrower',name:document.get
 async function addLoanB(){const j=await call({action:'addLoan',member:document.getElementById('bl').value,principal:document.getElementById('ba').value,n:document.getElementById('bt').value,rate:document.getElementById('br').value});apply(j,'கடன் பதிவு செய்யப்பட்டது ✔')}
 function render(){if(!S)return;if(role=='b')return bRender();const c=calc(),P=per();let h='';
 
+ if((S.due||[]).length)h+=`<div class="card" style="background:#fff4e5;border:1px solid #f0b45c"><b>கடன் நினைவூட்டல்</b>`+S.due.map(d=>`<p style="margin:6px 0">${nm(d.member)} – `+(d.state=='pending'?'இன்று வரவேண்டிய கடன் தொகை '+R(d.amount)+' சரிபார்ப்பில் உள்ளது - அட்மின் உறுதி செய்யவில்லை':'இன்று வரவேண்டிய கடன் தொகை '+R(d.amount)+' இன்னும் வரவில்லை')+`</p>`).join('')+`</div>`;
  h+=`<div class="card"><b>சுருக்கம் (சரிபார்த்தவை மட்டும்)</b><div class="g" style="margin-top:8px"><div class="k">கையிருப்பு பணம்<b>${R(c.cash)}</b></div><div class="k">மொத்த சேமிப்பு<b>${R(c.sv)}</b></div><div class="k">கடனாக வெளியே<b>${R(c.out)}</b></div><div class="k">வட்டி லாபம்<b>${R(c.intr)}</b></div></div></div>`;
    h+=`<div class="card"><b class="tp">இன்று (${dd(S.today)}) – ஒவ்வொருவரும் ${R(P.daily)}</b>`+(S.today<P.st?`<p>சேமிப்பு ${dd(P.st)} அன்று தொடங்கும்.</p>`:'')+`<table><tr><th>பெயர்</th><th>இன்றைய நிலை</th></tr>`+S.members.map(m=>{const t=today1(m.id);return`<tr><td>${nameLink(m)}</td><td>${t=='ok'?'<b class=ok>✔ செலுத்தினார்</b>':t=='pe'?'<b class=pe>⏳ சரிபார்ப்பில்</b>':'<b style="color:#b3261e">✘ செலுத்தவில்லை</b>'}</td></tr>`}).join('')+`</table><p style="font-size:13px">காலம்: ${dd(P.st)} முதல் தொடர்ச்சியாக (${P.due} நாள்). இன்று ஒவ்வொருவரும் ${R(P.daily)}. தவறிய நாளுக்கு அபராதம் ${R(P.pen)}; தாமதமாக செலுத்தினாலும் நீங்காது.</p></div>`;
 {const rq=(S.reqs||[]).slice().sort((x,y)=>(x.status=='pending'?0:1)-(y.status=='pending'?0:1)||y.id-x.id).slice(0,12);
