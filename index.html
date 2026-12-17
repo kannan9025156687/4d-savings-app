@@ -133,6 +133,10 @@ function termsFor(a){const T=S.terms||[{upto:4999,days:30,n:30,rate:10},{upto:nu
 function planFor(a,days,rate){const p=Math.round(+a),t=termsFor(p),n=Math.max(1,Math.round(+days||t.n)),r=(rate===undefined||rate===null||rate==='')?t.rate:+rate;const it=Math.round(p*r/100),tot=p+it,base=Math.floor(tot/n);return{amount:p,days:n,n:n,rate:r,interest:it,total:tot,daily:base,last:tot-base*(n-1)}}
 function sched(l){const p=+l.principal,n=Math.max(1,Math.round(+l.n||10)),r=+l.rate;const it=Math.round(p*r/100),tot=p+it,base=Math.floor(tot/n),itBase=Math.round(it/n*100)/100,a=[];for(let i=1;i<=n;i++){const t=(i<n)?base:(tot-base*(n-1));const ii=(i<n)?itBase:Math.round((it-itBase*(n-1))*100)/100;a.push({i:i,pr:Math.round((t-ii)*100)/100,it:ii,tot:t})}return a}
 function nextInst(l){const k=S.pay.filter(p=>String(p.loanId)==String(l.id)&&p.type=='loan'&&p.status!='no').length;return sched(l)[k]}
+
+function dueLine(d){const c=+d.count||1,first=String(d.due||''),today=String(S.today||'');const from=first&&first!==today?' ('+(c>1?c+' தவணைகள், ':'')+dd(first)+' முதல்)':'';const amt=R(d.amount);
+ if(d.state=='pending'){if(c>1)return amt+' இன்னும் வரவில்லை'+from+' · '+R(d.pamt||d.amount)+' சரிபார்ப்பில் உள்ளது';return (first===today?'இன்று வரவேண்டிய கடன் தொகை ':'')+amt+' சரிபார்ப்பில் உள்ளது - அட்மின் உறுதி செய்யவில்லை'+from}
+ return (first===today&&c===1?'இன்று வரவேண்டிய கடன் தொகை ':'')+amt+' இன்னும் வரவில்லை'+from}
 const nm=id=>{const m=(S.members||[]).find(x=>String(x.id)==String(id));if(m)return m.name;const b=(S.borrowers||[]).find(x=>String(x.id)==String(id));return b?b.name:String(id)};
 var V=null;
 function canSee(id){return S.view!='own'||role=='a'||String(id)==String(S.me)}
@@ -200,7 +204,7 @@ async function addB(){const j=await call({action:'addBorrower',name:document.get
 async function addLoanB(){const j=await call({action:'addLoan',member:document.getElementById('bl').value,principal:document.getElementById('ba').value,n:document.getElementById('bt').value,rate:document.getElementById('br').value});apply(j,'கடன் பதிவு செய்யப்பட்டது ✔')}
 function render(){if(!S)return;if(role=='b')return bRender();const c=calc(),P=per();let h='';
 
- if((S.due||[]).length)h+=`<div class="card" style="background:#fff4e5;border:1px solid #f0b45c"><b>கடன் நினைவூட்டல்</b>`+S.due.map(d=>`<p style="margin:6px 0">${nm(d.member)} – `+(d.state=='pending'?'இன்று வரவேண்டிய கடன் தொகை '+R(d.amount)+' சரிபார்ப்பில் உள்ளது - அட்மின் உறுதி செய்யவில்லை':'இன்று வரவேண்டிய கடன் தொகை '+R(d.amount)+' இன்னும் வரவில்லை')+`</p>`).join('')+`</div>`;
+ if((S.due||[]).length)h+=`<div class="card" style="background:#fff4e5;border:1px solid #f0b45c"><b>கடன் நினைவூட்டல்</b>`+S.due.map(d=>`<p style="margin:6px 0">${nm(d.member)} – `+dueLine(d)+`</p>`).join('')+`</div>`;
  h+=`<div class="card"><b>சுருக்கம் (சரிபார்த்தவை மட்டும்)</b><div class="g" style="margin-top:8px"><div class="k">கையிருப்பு பணம்<b>${R(c.cash)}</b></div><div class="k">மொத்த சேமிப்பு<b>${R(c.sv)}</b></div><div class="k">கடனாக வெளியே<b>${R(c.out)}</b></div><div class="k">வட்டி லாபம்<b>${R(c.intr)}</b></div></div></div>`;
    h+=`<div class="card"><b class="tp">இன்று (${dd(S.today)}) – ஒவ்வொருவரும் ${R(P.daily)}</b>`+(S.today<P.st?`<p>சேமிப்பு ${dd(P.st)} அன்று தொடங்கும்.</p>`:'')+`<table><tr><th>பெயர்</th><th>இன்றைய நிலை</th></tr>`+S.members.map(m=>{const t=today1(m.id);return`<tr><td>${nameLink(m)}</td><td>${t=='ok'?'<b class=ok>✔ செலுத்தினார்</b>':t=='pe'?'<b class=pe>⏳ சரிபார்ப்பில்</b>':'<b style="color:#b3261e">✘ செலுத்தவில்லை</b>'}</td></tr>`}).join('')+`</table><p style="font-size:13px">காலம்: ${dd(P.st)} முதல் தொடர்ச்சியாக (${P.due} நாள்). இன்று ஒவ்வொருவரும் ${R(P.daily)}. தவறிய நாளுக்கு அபராதம் ${R(P.pen)}; தாமதமாக செலுத்தினாலும் நீங்காது.</p></div>`;
 {const rq=(S.reqs||[]).slice().sort((x,y)=>(x.status=='pending'?0:1)-(y.status=='pending'?0:1)||y.id-x.id).slice(0,12);
