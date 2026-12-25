@@ -132,6 +132,7 @@ function moTxt(m){return String(m).slice(5,7)+'-'+String(m).slice(0,4)}
 function per(){const st=String(S.cfg.start).slice(0,10),t=S.today;const due=t<st?0:Math.round((D(t)-D(st))/864e5)+1;const daily=dayAmt(S.month+'-01'),nm=nextMo(S.month);return{st,due,daily,nm,next:dayAmt(nm+'-01'),pen:S.cfg.penalty!==undefined&&S.cfg.penalty!==''?+S.cfg.penalty:10}}
 function missN(id){const P=per();let n=0;for(let d=P.st;d<S.today;d=addD(d,1)){if(!S.pay.some(p=>String(p.member)==String(id)&&p.type=='save'&&p.day==d&&p.status!='no'&&ist(p.ts)<=d))n++}return n}
 function missAmt(id){const P=per();let n=0;for(let d=P.st;d<S.today;d=addD(d,1)){if(!S.pay.some(p=>String(p.member)==String(id)&&p.type=='save'&&p.day==d&&p.status!='no'&&ist(p.ts)<=d))n+=dayAmt(d)}return n}
+ missAmt=function(id){let n=0;for(let d=per().st;d<S.today;d=addD(d,1)){if(!S.pay.some(p=>String(p.member)==String(id)&&p.type=='save'&&p.day==d&&p.status!='no'&&(ist(p.ts)<=d||creditLoan(p))))n+=dayAmt(d)}return n};/* 25-12-2026 fix: a day credited by a group decision is not arrears; overrides the line above */
 function ist(t){return new Date(new Date(t).getTime()+19800000).toISOString().slice(0,10)}
 function waiveAmt(id){return (S.waivers&&S.waivers[String(id)])||0}
 function penBal(id){const P=per(),owed=Math.max(0,missN(id)*P.pen-waiveAmt(id)),got=S.pay.filter(p=>String(p.member)==String(id)&&p.type=='pen'&&p.status=='ok').reduce((a,p)=>a+p.amount,0),pe=S.pay.some(p=>String(p.member)==String(id)&&p.type=='pen'&&p.status=='pending');return{owed,got,left:Math.max(0,owed-got),pe,waived:waiveAmt(id)}}
@@ -324,6 +325,6 @@ async function cancelReq(id){apply(await call({action:'cancelReq',id:id}),'க�
 async function adm(a,o){const j=await call(Object.assign({action:a},o));apply(j,a=='confirm'?'உறுதி செய்யப்பட்டது ✔':a=='approveLoan'?'கடன் பதிவு செய்யப்பட்டது ✔':a=='reject'||a=='rejectLoan'?'நிராகரிக்கப்பட்டது':'சேமிக்கப்பட்டது ✔')}
 load();loadNames().then(function(){if(!S)loginUI()});
 
-const BUILD='v25';
+const BUILD='v26';
 (function(){try{if(sessionStorage.getItem('bldchk'))return;sessionStorage.setItem('bldchk','1');fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=/const BUILD='([^']+)'/.exec(t);if(m&&m[1]!==BUILD){location.replace(location.pathname+'?v='+m[1]);}}).catch(function(){});}catch(e){}})();
 </script></body></html>
